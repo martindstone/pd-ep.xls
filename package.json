@@ -1,0 +1,38 @@
+{
+  "name": "rota-builder-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc -b --noEmit"
+  },
+  "dependencies": {
+    "@mantine/core": "7.13.2",
+    "@mantine/dropzone": "7.13.2",
+    "@mantine/hooks": "7.13.2",
+    "@mantine/notifications": "7.13.2",
+    "@tabler/icons-react": "3.19.0",
+    "exceljs": "4.4.0",
+    "jszip": "3.10.2",
+    "luxon": "3.5.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/luxon": "3.4.2",
+    "@types/node": "22.7.5",
+    "@types/react": "18.3.11",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.2",
+    "postcss": "8.4.47",
+    "postcss-preset-mantine": "1.17.0",
+    "postcss-simple-vars": "7.0.1",
+    "typescript": "5.6.3",
+    "vite": "5.4.9",
+    "vitest": "2.1.3"
+  }
+}

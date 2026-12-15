@@ -1,0 +1,16 @@
+{
+ "errors": [
+  "Lists row 4: level \"L1\" is listed twice",
+  "1 Shifts row 2 (CECP-DAY-A): time zone \"Mars/Olympus\" is not on the Lists tab",
+  "1 Shifts row 3 (CECP-DAY-B): \"take turns\" needs shifts_per_turn (a whole number, 1 or more)",
+  "1 Shifts row 3 (CECP-DAY-B): \"take turns\" needs a 1-week pattern (223-B is 2 weeks)",
+  "3 People row 2 (Lara Denise De Castro): level \"L9\" is not on the Lists tab",
+  "3 People row 3 (Camille Bugtong): nobody@example.com not in PagerDuty (Users tab)",
+  "3 People row 4 (Jomer Pamo): email missing",
+  "3 People row 5 (Mark Velches): unknown shift \"NO-SUCH-SHIFT\"",
+  "3 People row 27 (Valente Gallegos): level \"L3\" is not on the Lists tab",
+  "3 People row 28 (Patrick Jualayba): level \"L3\" is not on the Lists tab",
+  "4 Leave row 2 (Someone Else): name not on 3 People"
+ ],
+ "warnings": []
+}
