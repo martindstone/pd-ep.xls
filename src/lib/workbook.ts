@@ -11,6 +11,8 @@ export interface Workbook {
   fileName: string;
   /** The file as loaded (after normalizeComments): saving copies some parts back from it. */
   original: Uint8Array;
+  /** Made by "Start a new rota" in this session (not uploaded). */
+  fresh?: boolean;
 }
 
 export async function loadWorkbook(data: ArrayBuffer | Uint8Array, fileName: string): Promise<Workbook> {

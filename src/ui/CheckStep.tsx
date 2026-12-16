@@ -1,30 +1,26 @@
 import { useMemo, useState } from 'react';
 import {
-  Accordion, Alert, Badge, Button, Card, Checkbox, Group, List, Select, SimpleGrid, Stack, Table, Text, Title,
+  Accordion, Alert, Badge, Button, Card, Group, List, Select, SimpleGrid, Stack, Table, Text, Title,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconArrowRight, IconCircleCheck, IconDownload, IconWand } from '@tabler/icons-react';
 import type { Analysis, EmailFix } from '../lib/checks';
 import { applyEmailFix, tabOf } from '../lib/checks';
 import type { PDUser } from '../lib/rota';
-import { type Workbook, saveWorkbook } from '../lib/workbook';
+import type { Workbook } from '../lib/workbook';
+import { downloadWorkbook } from './download';
 
-export function CheckStep({ book, analysis, users, skipUnmatched, onSkipUnmatched, onEdited, onNext, ready }: {
-  book: Workbook; analysis: Analysis; users: PDUser[]; skipUnmatched: boolean; onSkipUnmatched: (v: boolean) => void;
-  onEdited: () => void; onNext: () => void; ready: boolean;
+export function CheckStep({ book, analysis, users, onEdited, onNext, ready, edited, mustDownload, unsavedFixes, onDownloaded }: {
+  book: Workbook; analysis: Analysis; users: PDUser[];
+  onEdited: () => void; onNext: () => void; ready: boolean; edited: boolean; mustDownload: boolean; unsavedFixes: boolean;
+  onDownloaded: () => void;
 }) {
-  const [edited, setEdited] = useState(false);
   const { rota } = analysis;
   const people = new Set(rota.people.map((p) => p.name)).size;
 
   async function download() {
-    const bytes = await saveWorkbook(book);
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = book.fileName.replace(/(\.xlsx)?$/i, '') .replace(/-fixed$/, '') + '-fixed.xlsx';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    await downloadWorkbook(book);
+    onDownloaded();
   }
 
   return (
@@ -47,7 +43,7 @@ export function CheckStep({ book, analysis, users, skipUnmatched, onSkipUnmatche
 
       {analysis.fixes.length > 0 && (
         <EmailFixes book={book} fixes={analysis.fixes} users={users}
-          onApplied={() => { setEdited(true); onEdited(); }} />
+          onApplied={onEdited} />
       )}
 
       {analysis.unmatched.length > 0 && (
@@ -55,8 +51,10 @@ export function CheckStep({ book, analysis, users, skipUnmatched, onSkipUnmatche
           <Stack gap="xs">
             <Group gap="xs"><IconAlertTriangle color="var(--mantine-color-orange-6)" /><Text fw={600}>People with no PagerDuty user</Text></Group>
             <List size="sm">{analysis.unmatched.map((e) => <List.Item key={e}>{e}</List.Item>)}</List>
-            <Checkbox checked={skipUnmatched} onChange={(e) => onSkipUnmatched(e.currentTarget.checked)}
-              label="Build anyway and leave these people out (for testing; their shifts will have nobody on them)" />
+            <Text size="sm" c="dimmed">
+              Building would leave their shifts with nobody on call. Choose a PagerDuty user for each of them above (it can be
+              someone else covering for now), or change the workbook and load it again.
+            </Text>
           </Stack>
         </Card>
       )}
@@ -66,12 +64,20 @@ export function CheckStep({ book, analysis, users, skipUnmatched, onSkipUnmatche
       {analysis.gaps.length > 0 && <Gaps analysis={analysis} />}
 
       <Group justify="space-between">
-        <Button variant={edited ? 'filled' : 'default'} color={edited ? 'blue' : undefined} leftSection={<IconDownload size={16} />} onClick={download}>
-          {edited ? 'Download the fixed workbook' : 'Download a copy'}
+        <Button variant={mustDownload || unsavedFixes ? 'filled' : 'default'} color={mustDownload || unsavedFixes ? 'blue' : undefined}
+          leftSection={<IconDownload size={16} />} onClick={download}>
+          {book.fresh ? 'Download the workbook' : edited ? 'Download the fixed workbook' : 'Download a copy'}
         </Button>
         <Button rightSection={<IconArrowRight size={16} />} disabled={!ready} onClick={onNext}>Continue to build</Button>
       </Group>
-      {edited && <Text size="sm" c="dimmed">Your fixes are in this page's copy of the workbook. Download it and keep it as the master, so the next build starts from it.</Text>}
+      {mustDownload && (
+        <Alert color="blue" icon={<IconDownload />} title={edited ? 'Download the workbook again before building' : 'Download the workbook before building'}>
+          {edited ? 'It changed since you downloaded it. ' : ''}This workbook was made in this page and isn't saved anywhere yet. Keep the
+          file: it's where you record leave and make changes, and every later build starts from it. (The page can only tell that
+          you clicked Download, not that the file was saved.)
+        </Alert>
+      )}
+      {unsavedFixes && <Text size="sm" c="dimmed">Your fixes are in this page's copy of the workbook. Download it and keep it as the master, so the next build starts from it.</Text>}
     </Stack>
   );
 }
@@ -146,7 +152,7 @@ function EmailFixes({ book, fixes, users, onApplied }: {
                       { group: 'Possible matches', items: f.candidates.map((u) => ({ value: u.id, label: `${u.name} <${u.email}>` })) },
                       { group: 'Everyone', items: options.filter((o) => !f.candidates.some((c) => c.id === o.value)) },
                     ] : options}
-                    onChange={(v) => setChoice((c) => ({ ...c, [f.name]: v }))} limit={50} />
+                    onChange={(v) => setChoice((c) => ({ ...c, [f.name]: v }))} maxDropdownHeight={320} />
                 </Table.Td>
                 <Table.Td><Badge variant="light" color={f.user ? 'green' : f.candidates.length ? 'orange' : 'gray'}>{f.how}</Badge></Table.Td>
               </Table.Tr>

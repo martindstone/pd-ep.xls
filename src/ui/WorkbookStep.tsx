@@ -1,13 +1,18 @@
 import { useState } from 'react';
-import { Alert, Card, Group, Stack, Text } from '@mantine/core';
+import { Alert, Button, Card, Group, SegmentedControl, Stack, Text } from '@mantine/core';
 import { Dropzone } from '@mantine/dropzone';
-import { IconFileSpreadsheet, IconUpload, IconX } from '@tabler/icons-react';
+import { IconArrowRight, IconFileSpreadsheet, IconUpload, IconX } from '@tabler/icons-react';
 import { type Workbook, hasSheet, loadWorkbook } from '../lib/workbook';
+import type { PDUser } from '../lib/rota';
+import { NewRotaForm } from './NewRotaForm';
 
 const NEEDED = ['0 Read Me', '1 Shifts', '2 Patterns', '3 People', '4 Leave', 'Lists'];
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export function WorkbookStep({ book, onLoaded }: { book: Workbook | null; onLoaded: (b: Workbook) => void }) {
+export function WorkbookStep({ book, onLoaded, onNext, users, account }: {
+  book: Workbook | null; onLoaded: (b: Workbook) => void; onNext: () => void; users: PDUser[]; account: string;
+}) {
+  const [how, setHow] = useState<'upload' | 'new'>('upload');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,6 +33,11 @@ export function WorkbookStep({ book, onLoaded }: { book: Workbook | null; onLoad
 
   return (
     <Stack mt="md">
+      <SegmentedControl value={how} onChange={(v) => setHow(v as 'upload' | 'new')} w="fit-content"
+        data={[{ value: 'upload', label: 'Use a workbook I have' }, { value: 'new', label: 'Start a new rota' }]} />
+      {how === 'new' ? (
+        <NewRotaForm users={users} account={account} onCreated={onLoaded} />
+      ) : (<>
       <Dropzone onDrop={(files) => files[0] && load(files[0])} onReject={() => setError('Choose one .xlsx file.')}
         maxFiles={1} accept={[XLSX]} loading={busy}>
         <Group justify="center" gap="xl" mih={160} style={{ pointerEvents: 'none' }}>
@@ -36,16 +46,20 @@ export function WorkbookStep({ book, onLoaded }: { book: Workbook | null; onLoad
           <Dropzone.Idle><IconFileSpreadsheet size={48} stroke={1.5} /></Dropzone.Idle>
           <div>
             <Text size="lg">Drop the rota workbook here, or click to choose it</Text>
-            <Text size="sm" c="dimmed" mt={4}>The .xlsx made by build_template.py. It stays in this browser; nothing is uploaded.</Text>
+            <Text size="sm" c="dimmed" mt={4}>A rota workbook (.xlsx), such as one made with "Start a new rota". It stays in this browser; nothing is uploaded.</Text>
           </div>
         </Group>
       </Dropzone>
       {error && <Alert color="red" title="Could not read the workbook">{error}</Alert>}
       {book && (
         <Card withBorder>
-          <Text size="sm">Loaded <b>{book.fileName}</b>. Drop another file to replace it.</Text>
+          <Group justify="space-between">
+            <Text size="sm">{book.fresh ? 'Made' : 'Loaded'} <b>{book.fileName}</b>. Drop another file to replace it.</Text>
+            <Button size="xs" rightSection={<IconArrowRight size={14} />} onClick={onNext}>Continue with this workbook</Button>
+          </Group>
         </Card>
       )}
+      </>)}
     </Stack>
   );
 }

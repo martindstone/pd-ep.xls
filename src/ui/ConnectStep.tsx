@@ -1,3 +1,5 @@
+import { usersFromTab } from '../lib/rota';
+import { loadWorkbook } from '../lib/workbook';
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Checkbox, Group, List, PasswordInput, Progress, Stack, Text } from '@mantine/core';
 import { IconCircleCheck, IconKey, IconLock, IconPlugConnected } from '@tabler/icons-react';
@@ -74,9 +76,12 @@ export function ConnectStep({ conn, onConnected, onDisconnect }: {
         {error && <Alert color="red" title="Could not connect">{error}</Alert>}
         {import.meta.env.DEV && (
           <Group>
-            <Button size="xs" variant="subtle" color="gray" onClick={() => onConnected({
-              token: '', offline: true, users: [], account: { subdomain: 'offline (dev only)', baseUrl: '', totalUsers: null },
-            })}>Dev only: continue offline, with users from the workbook's Users tab</Button>
+            <Button size="xs" variant="subtle" color="gray" onClick={async () => {
+              // "Start a new rota" offline picks from the test users in test/fixtures/turns.xlsx.
+              const res = await fetch('/test/fixtures/turns.xlsx');
+              const users = res.ok ? usersFromTab(await loadWorkbook(new Uint8Array(await res.arrayBuffer()), 'turns.xlsx')) : [];
+              onConnected({ token: '', offline: true, users, account: { subdomain: 'offline (dev only)', baseUrl: '', totalUsers: null } });
+            }}>Dev only: continue offline, with users from the workbook's Users tab</Button>
           </Group>
         )}
         <Alert variant="light" color="gray" icon={<IconLock size={18} />}>

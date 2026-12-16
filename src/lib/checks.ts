@@ -112,7 +112,11 @@ export function summarizeGaps(lr: LoadResult, now: DateTime, days = 28): GapSumm
 }
 
 export function analyse(book: Workbook, users: PDUser[], now: DateTime = DateTime.utc()): Analysis {
-  const lr = loadRota(book, { users, today: utcDay(now), refreshHint: 'python3 build_template.py --refresh <workbook>' });
+  const lr = loadRota(book, {
+    users, today: utcDay(now),
+    refreshHint: 'ask whoever looks after your rota workbooks to refresh this one from the template; nothing typed in it is lost',
+    noUsersError: 'Users: this PagerDuty account has no users with an email, so nobody can be matched',
+  });
   const stakeholders = stakeholderErrors(lr.rota, users);
   const unmatched = lr.errors.filter(isUnmatched);
   const blocking = [...lr.errors.filter((e) => !isUnmatched(e)), ...stakeholders];

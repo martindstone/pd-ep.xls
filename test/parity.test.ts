@@ -15,7 +15,7 @@ import { isUnmatched } from '../src/lib/checks';
 const FIX = join(__dirname, 'fixtures');
 const NOW = DateTime.fromISO('2026-12-15T12:00:00Z', { zone: 'utc' });
 
-for (const name of ['wintel', 'patv2', 'turns', 'errors']) {
+for (const name of ['wintel', 'patv2', 'turns', 'errors', 'newrota']) {
   const xlsx = join(FIX, `${name}.xlsx`);
   if (!existsSync(xlsx)) continue;
   describe(name, async () => {

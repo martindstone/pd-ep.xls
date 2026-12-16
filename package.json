@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "deploy": "bash scripts/deploy.sh",
+    "template": "bash scripts/update-template.sh"
   },
   "dependencies": {
     "@mantine/core": "7.13.2",

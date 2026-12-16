@@ -41,9 +41,10 @@ export interface BuildOptions {
   source: string;     // workbook file name, written into descriptions
 }
 
-export async function findByName(pd: PD, path: string, key: string, name: string): Promise<any[]> {
+export async function findByName(pd: PD, path: string, key: string, name: string, ignoreCase = false): Promise<any[]> {
   const items = await pd.listAll(`${path}?query=${encodeURIComponent(name)}`, key);
-  return items.filter((x) => (x.name ?? x.summary) === name);
+  const same = (a: string) => (ignoreCase ? a.toLowerCase() === name.toLowerCase() : a === name);
+  return items.filter((x) => same(String(x.name ?? x.summary ?? '')));
 }
 
 export function scheduleDescription(rotaName: string, level: string, source: string): string {
@@ -60,15 +61,16 @@ export async function resolveTarget(pd: PD, levels: string[], target: PolicyTarg
   if (target.kind === 'new') {
     const name = target.name.trim();
     if (!name) blockers.push('Give the new policy a name.');
-    else if ((await findByName(pd, 'escalation_policies', 'escalation_policies', name)).length) {
-      blockers.push(`A policy named "${name}" already exists. Choose another name, or use the existing policy.`);
+    else {
+      // PagerDuty treats names that differ only in case as taken.
+      const taken = await findByName(pd, 'escalation_policies', 'escalation_policies', name, true);
+      if (taken.length) blockers.push(`A policy named "${taken[0].name}" already exists. Choose another name, or use the existing policy.`);
     }
     const out: BuildTarget['levels'] = [];
     for (const level of levels) {
       const newName = `${name} ${level}`;
-      if (name && (await findByName(pd, 'v3/schedules', 'schedules', newName)).length) {
-        blockers.push(`A schedule named "${newName}" already exists. Choose another policy name, or use the existing policy.`);
-      }
+      const taken = name ? await findByName(pd, 'v3/schedules', 'schedules', newName, true) : [];
+      if (taken.length) blockers.push(`A schedule named "${taken[0].name}" already exists. Choose another policy name, or use the existing policy.`);
       out.push({ level, schedule: null, newName });
     }
     return { policy: { id: null, name, managed: true, ruleCount: 0 }, levels: out, unlinked: [], warnings, blockers };
@@ -330,16 +332,33 @@ export async function build(pd: PD, rota: Rota, opts: BuildOptions, log: Log): P
   }
   if (!target.levels.length) throw new Error('nothing to build: no level has anyone with a PagerDuty match');
   const schedIds: [string, string | null][] = [];
-  for (const { level, schedule, newName } of target.levels) {
-    const { schedId, rotIds } = await syncSchedule(pd, schedule, newName, rota.name, level, scheduleTz(rota, level),
-      desired[level], opts.source, log);
-    await syncOverrides(pd, schedId, level, rota, desired[level], rotIds, log);
-    for (const [gs, ge] of leaveGaps(rota, level, DateTime.utc())) {
-      log('warn', `leave leaves ${level} with nobody on call ${iso(gs)} -> ${iso(ge)} (the policy will skip ${level} then)`);
+  const created: string[] = []; // schedules made by this run, until the policy points at them
+  let policyId: string | null;
+  try {
+    for (const { level, schedule, newName } of target.levels) {
+      const { schedId, rotIds } = await syncSchedule(pd, schedule, newName, rota.name, level, scheduleTz(rota, level),
+        desired[level], opts.source, log);
+      if (!schedule && schedId) created.push(schedId);
+      await syncOverrides(pd, schedId, level, rota, desired[level], rotIds, log);
+      for (const [gs, ge] of leaveGaps(rota, level, DateTime.utc())) {
+        log('warn', `leave leaves ${level} with nobody on call ${iso(gs)} -> ${iso(ge)} (the policy will skip ${level} then)`);
+      }
+      schedIds.push([level, schedId]);
     }
-    schedIds.push([level, schedId]);
+    policyId = await syncPolicy(pd, target, schedIds, opts.delay, opts.source, log);
+  } catch (e) {
+    // Nothing uses a schedule this run just made, so take it away again: left behind, it would
+    // block a retry ("a schedule named ... already exists") without belonging to any policy.
+    for (const id of created) {
+      try {
+        await pd.write('DELETE', `v3/schedules/${id}`, undefined, { ok404: true });
+        log('delete', `removed schedule ${id}, made by this run, because the build stopped`);
+      } catch {
+        log('error', `could not remove schedule ${id}, made by this run; delete it in PagerDuty before building again`);
+      }
+    }
+    throw e;
   }
-  const policyId = await syncPolicy(pd, target, schedIds, opts.delay, opts.source, log);
   await removeUnlinked(pd, target, log);
   return { schedIds, policyId };
 }

@@ -66,6 +66,8 @@ export interface LoadOptions {
   today: Day;
   /** Text for the "run a refresh" hint in warnings. */
   refreshHint?: string;
+  /** The error when there are no users to match against. */
+  noUsersError?: string;
 }
 
 export function loadRota(book: Workbook, opts: LoadOptions): LoadResult {
@@ -137,7 +139,7 @@ export function loadRota(book: Workbook, opts: LoadOptions): LoadResult {
 
   const byEmail = new Map<string, PDUser>();
   for (const u of opts.users) if (u.email) byEmail.set(u.email.toLowerCase(), u);
-  if (!byEmail.size) errors.push('Users tab is empty: run refresh_users.py first');
+  if (!byEmail.size) errors.push(opts.noUsersError ?? 'Users tab is empty: run refresh_users.py first');
 
   const rawPeople = readTab(book, '3 People').filter((p) => text(p['name']));
   const emailsOf = new Map<string, Set<string>>();

@@ -61,6 +61,7 @@ export function BuildStep({ pd, account, rota, fileName, offline }: {
     setTarget(null);
     setUnderstood(false);
     setPreviewed(null);
+    setError(null);
     if (!c || offline || !policies) return;
     let stale = false;
     setResolving(true);
@@ -72,6 +73,7 @@ export function BuildStep({ pd, account, rota, fileName, offline }: {
   }, [debounced, pd, levels, offline, policies, refresh]);
 
   const optionsKey = JSON.stringify([debounced, delay, refresh]);
+  const nameTaken = mode === 'new' && !!target && !resolving && target.blockers.some((b) => b.includes('already exists'));
   const ok = !!target && !target.blockers.length && (!target.warnings.length || understood);
   const canRun = ok && !running && !resolving && JSON.stringify(choice) === debounced;
 
@@ -138,11 +140,12 @@ export function BuildStep({ pd, account, rota, fileName, offline }: {
           </Radio.Group>
           {mode === 'new' ? (
             <TextInput label="Policy name" description="Schedules are named after it: one per level." value={newName}
-              onChange={(e) => setNewName(e.currentTarget.value)} maw={480} />
+              onChange={(e) => setNewName(e.currentTarget.value)} maw={480}
+              error={nameTaken ? 'This name is already in use in PagerDuty. Choose another, or update the existing policy.' : undefined} />
           ) : (
             <Select label="Policy" searchable placeholder={policies ? 'Choose a policy…' : 'Loading policies…'} maw={480}
               data={(policies ?? []).map((p) => ({ value: p.id, label: `${p.name}${p.managed ? ' · made by this tool' : ''}` }))}
-              value={existingId} onChange={setExistingId} rightSection={policies ? undefined : <Loader size="xs" />} limit={100} />
+              value={existingId} onChange={setExistingId} rightSection={policies ? undefined : <Loader size="xs" />} maxDropdownHeight={320} />
           )}
           <NumberInput label="Minutes before escalating to the next level" value={delay} min={1} max={1440} w={300}
             onChange={(v) => { setDelay(typeof v === 'number' ? v : 30); setPreviewed(null); }} />
@@ -228,7 +231,12 @@ function TargetCard({ target, understood, onUnderstood }: { target: BuildTarget;
   return (
     <Card withBorder>
       <Stack gap="sm">
-        <Title order={5}>What this will do</Title>
+        <Title order={5}>{target.blockers.length ? "Can't build like this" : 'What this will do'}</Title>
+        {target.blockers.length > 0 ? (
+          <Alert color="red" icon={<IconAlertTriangle />}>
+            <List size="sm">{target.blockers.map((b) => <List.Item key={b}>{b}</List.Item>)}</List>
+          </Alert>
+        ) : (<>
         <Text size="sm">
           Policy <b>{p.name || '(no name)'}</b>: {p.id
             ? (p.managed ? `update (${p.id}, made by this tool)` : `take over (${p.id}) and replace its ${p.ruleCount} rule(s)`)
@@ -261,12 +269,7 @@ function TargetCard({ target, understood, onUnderstood }: { target: BuildTarget;
             ))}
           </Table.Tbody>
         </Table>
-        {target.blockers.length > 0 && (
-          <Alert color="red" title="Can't build like this">
-            <List size="sm">{target.blockers.map((b) => <List.Item key={b}>{b}</List.Item>)}</List>
-          </Alert>
-        )}
-        {target.warnings.length > 0 && !target.blockers.length && (
+        {target.warnings.length > 0 && (
           <Alert color="orange" icon={<IconAlertTriangle />} title="This can't be undone">
             <Stack gap="xs">
               <List size="sm">{target.warnings.map((w) => <List.Item key={w}>{w}</List.Item>)}</List>
@@ -274,6 +277,7 @@ function TargetCard({ target, understood, onUnderstood }: { target: BuildTarget;
             </Stack>
           </Alert>
         )}
+        </>)}
       </Stack>
     </Card>
   );

@@ -11,6 +11,28 @@ with the key the user types in.
    account it belongs to, then loads all users. The key stays in memory, or in the tab's
    session storage if "remember" is ticked.
 2. **Workbook**: drop the `.xlsx` made by `build_template.py`. It is read in the browser.
+   Or choose **Start a new rota** to sketch the shape of a rota:
+   - a rota name and up to 10 levels;
+   - each level is one or more shifts. A level can start from a shape and then be changed:
+     24/7 one team; follow the sun (Singapore, London, New York, 8 hours each); day and night;
+     two teams on alternate weeks; weekdays and weekends; business hours;
+   - each shift has its own name, time zone, start and end (equal = 24 hours, end before start
+     = overnight), days of the week, and either:
+     - **take turns**, handing over every shift, weekly or every 2 weeks, in the order chosen; or
+     - **all at once**, every week or only week 1 or week 2 of a two-week cycle (how groups
+       rotate);
+   - people picked from PagerDuty. Someone can be on more than one shift.
+
+   The page fills `public/blank-template.xlsx` (from `build_template.py --blank`): every
+   PagerDuty user on the Users tab, the levels and any new time zones on Lists, one pattern per
+   set of days, one shift per shift, the people on 3 People with their emails, and the calendar
+   starting this week. Patterns start two weeks before the calendar so shifts already running
+   on Monday morning show; take-turns people are written in an order rotated to match, so the
+   first person chosen is on this week. It then goes to Check & fix,
+   where "Download the workbook" saves it for editing in Excel. A workbook made here must be
+   downloaded (again, after any edit) before the Build step opens: it is where leave is recorded
+   and what every later build starts from. An uploaded workbook fixed in the page only gets a
+   reminder to download the fixed copy.
 3. **Check & fix**: the same checks as the Python builder, plus stakeholder users and a coverage
    summary per level (gaps over the next 28 days, and gaps caused by leave). Missing or wrong
    emails can be filled from PagerDuty matches, then "Download the fixed workbook" saves them.
@@ -18,7 +40,9 @@ with the key the user types in.
    PagerDuty's computed shifts are compared with the workbook.
    - **Create a new escalation policy**: a new policy and one new schedule per level, named
      `<policy> <level>`. Nothing is reused. If the policy name or a schedule name is already
-     taken, it stops and says so.
+     taken, it stops and says so. If a build stops before the policy is written (a network drop,
+     a name taken in the meantime), the schedules that run just made are deleted again, so a
+     retry isn't blocked by them.
    - **Update an existing escalation policy**: the policy and the schedules its rules point at
      are updated in place. Each level gets the schedule this tool made for it before (found by
      the level in the schedule's description). Otherwise it gets the v3 schedule at the same
@@ -39,10 +63,15 @@ npm install
 npm run dev        # http://localhost:5173, with a dev-only "continue offline" button
 npm test           # parity tests against the Python builder, and workbook write-back tests
 npm run build      # static files in dist/; host them anywhere
+npm run deploy     # tests, build, then publish dist/ to the gh-pages branch (-- --dry: no push)
+npm run template   # regenerate public/blank-template.xlsx from ../rota_template_v2/build_template.py
 ```
 
+`npm test` fails if `public/blank-template.xlsx` no longer matches `build_template.py --blank`
+(skipped where the Python generator isn't next to this folder); run `npm run template` then.
+
 The built page has a Content Security Policy that allows network calls only to
-`https://api.pagerduty.com`.
+`https://api.pagerduty.com` and its own site (for the blank template).
 
 ## How it stays in step with the Python builder
 
@@ -58,7 +87,9 @@ The built page has a Content Security Policy that allows network calls only to
   - leave overrides and gaps
   - name matches
 
-  After changing either builder, run `python3 test/make_fixtures.py` and then `npm test`.
+  After changing either builder, run `npx vite-node test/make_newrota.ts`, then
+  `python3 test/make_fixtures.py`, then `npm test`. `make_newrota.ts` makes `newrota.xlsx` with
+  the app's "Start a new rota" code, so the Python builder is checked to read it the same way.
 - `test/e2e.ts` runs the engine against a real account from the command line:
 
   ```bash

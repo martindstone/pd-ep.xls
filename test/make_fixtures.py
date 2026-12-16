@@ -168,7 +168,7 @@ def main():
         shutil.copy(patv2, os.path.join(OUT, 'patv2.xlsx'))
     make_turns(os.path.join(OUT, 'turns.xlsx'), wintel)
     make_errors(os.path.join(OUT, 'errors.xlsx'), wintel)
-    for name in ('wintel', 'patv2', 'turns', 'errors'):
+    for name in ('wintel', 'patv2', 'turns', 'errors', 'newrota'):
         p = os.path.join(OUT, name + '.xlsx')
         if not os.path.exists(p):
             continue

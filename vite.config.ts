@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 // even if a dependency tried to. (Left out of `vite dev`, which needs a websocket for reloads.)
 const CSP = [
   "default-src 'self'",
-  "connect-src https://api.pagerduty.com",
+  "connect-src 'self' https://api.pagerduty.com", // 'self': the blank template for "Start a new rota"
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
