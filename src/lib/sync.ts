@@ -44,8 +44,11 @@ export interface BuildOptions {
 export async function findByName(pd: PD, path: string, key: string, name: string, ignoreCase = false): Promise<any[]> {
   const items = await pd.listAll(`${path}?query=${encodeURIComponent(name)}`, key);
   const same = (a: string) => (ignoreCase ? a.toLowerCase() === name.toLowerCase() : a === name);
-  return items.filter((x) => same(String(x.name ?? x.summary ?? '')));
+  return items.filter((x) => same(nameOf(x)));
 }
+
+/** Policies list their name as "name"; v3 schedules only as "summary". */
+export const nameOf = (x: any): string => String(x.name ?? x.summary ?? '');
 
 export function scheduleDescription(rotaName: string, level: string, source: string): string {
   return `${MANAGED_TAG} Rota "${rotaName}", level ${level}. Built from ${source}. Edit the workbook, not PagerDuty.`;
@@ -64,13 +67,13 @@ export async function resolveTarget(pd: PD, levels: string[], target: PolicyTarg
     else {
       // PagerDuty treats names that differ only in case as taken.
       const taken = await findByName(pd, 'escalation_policies', 'escalation_policies', name, true);
-      if (taken.length) blockers.push(`A policy named "${taken[0].name}" already exists. Choose another name, or use the existing policy.`);
+      if (taken.length) blockers.push(`A policy named "${nameOf(taken[0])}" already exists. Choose another name, or use the existing policy.`);
     }
     const out: BuildTarget['levels'] = [];
     for (const level of levels) {
       const newName = `${name} ${level}`;
       const taken = name ? await findByName(pd, 'v3/schedules', 'schedules', newName, true) : [];
-      if (taken.length) blockers.push(`A schedule named "${taken[0].name}" already exists. Choose another policy name, or use the existing policy.`);
+      if (taken.length) blockers.push(`A schedule named "${nameOf(taken[0])}" already exists. Choose another policy name, or use the existing policy.`);
       out.push({ level, schedule: null, newName });
     }
     return { policy: { id: null, name, managed: true, ruleCount: 0 }, levels: out, unlinked: [], warnings, blockers };
@@ -127,7 +130,7 @@ export async function resolveTarget(pd: PD, levels: string[], target: PolicyTarg
   }
   const taken = new Set(out.filter((l) => l.schedule).map((l) => l.schedule!.name));
   for (const l of out) {
-    if (!l.schedule && (taken.has(l.newName) || (await findByName(pd, 'v3/schedules', 'schedules', l.newName)).length)) {
+    if (!l.schedule && (taken.has(l.newName) || (await findByName(pd, 'v3/schedules', 'schedules', l.newName, true)).length)) {
       blockers.push(`${l.level} needs a new schedule, but one named "${l.newName}" already exists outside this policy. Rename or delete it, or add it to the policy.`);
     }
   }
